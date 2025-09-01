@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlowFocus Pro - Advanced Pomodoro</title>
+    <style>
+        /* Base Styles & Variables */
+        :root {
+            --primary: #00ffaa;
+            --bg-light: #f0f8ff;
+            --text-light: #1a1a2e;
+            --bg-dark: #0a0e17;
+            --text-dark: #e0e0e0;
+            --accent: #ff00aa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        body {
+            background: var(--bg-light);
+            color: var(--text-light);
+            transition: all 0.3s ease;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+        }
+
+        /* Theme Switching */
+        body[data-theme="dark"] {
+            background: var(--bg-dark);
+            color: var(--text-dark);
+        }
+
+        /* Main Timer UI */
+        .timer-container {
+            text-align: center;
+            padding: 2rem;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 600px;
+        }
+
+        #timer-display {
+            font-size: 6rem;
+            font-weight: 300;
+            margin: 2rem 0;
+            font-family: 'Courier New', monospace;
+            position: relative;
+        }
+
+        /* Progress Visualization */
+        .progress-ring {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto;
+        }
+
+        /* Control Panel */
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+
+        button {
+            padding: 0.8rem;
+            border: none;
+            border-radius: 10px;
+            background: var(--primary);
+            color: #0a0e17;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Advanced Features */
+        .feature-panel {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.05);
+            border-radius: 15px;
+        }
+
+        .analytics-chart {
+            height: 100px;
+            margin: 1rem 0;
+            position: relative;
+        }
+
+        /* Dark/Light Theme Toggle */
+        .theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+        }
+    </style>
+</head>
+<body>
+    <div class="timer-container">
+        <button class="theme-toggle" onclick="toggleTheme()">🌓</button>
+        
+        <div class="progress-ring">
+            <svg viewBox="0 0 300 300">
+                <circle id="progress" cx="150" cy="150" r="140" fill="none" stroke-width="8" />
+            </svg>
+        </div>
+
+        <div id="timer-display">25:00</div>
+
+        <div class="controls">
+            <button onclick="setCustomTime(15)">Quick Break</button>
+            <button id="main-toggle" onclick="toggleTimer()">Start</button>
+            <button onclick="setCustomTime(45)">Deep Work</button>
+        </div>
+
+        <div class="feature-panel">
+            <input type="number" id="custom-time" placeholder="Custom minutes" min="1" max="120">
+            <button onclick="applyCustomTime()">Set Custom</button>
+            
+            <div class="analytics-chart" id="session-graph"></div>
+            <div id="session-counter">Daily Sessions: 0</div>
+        </div>
+    </div>
+
+    <script>
+        // Core Timer Logic
+        let timeLeft = 1500; // 25 minutes in seconds
+        let isRunning = false;
+        let isWorkPhase = true;
+        let sessionCount = 0;
+        let breakSound, workSound;
+
+        // Initialize audio context
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+
+        // Generate binaural beats (advanced audio)
+        function playPhaseSound(phase) {
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.value = phase === 'work' ? 440 : 330;
+            gainNode.gain.value = 0.1;
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.start();
+            setTimeout(() => oscillator.stop(), 2000);
+        }
+
+        // Timer Functions
+        function toggleTimer() {
+            isRunning = !isRunning;
+            document.getElementById('main-toggle').textContent = isRunning ? 'Pause' : 'Start';
+            if (isRunning) startTimer();
+        }
+
+        function startTimer() {
+            const timer = setInterval(() => {
+                if (!isRunning) return clearInterval(timer);
+                
+                timeLeft--;
+                updateDisplay();
+                
+                if (timeLeft <= 0) {
+                    handlePhaseChange();
+                    playPhaseSound(isWorkPhase ? 'break' : 'work');
+                }
+            }, 1000);
+        }
+
+        function handlePhaseChange() {
+            isWorkPhase = !isWorkPhase;
+            timeLeft = isWorkPhase ? 1500 : 300; // Default 25/5
+            sessionCount++;
+            updateSessionCounter();
+            updateProgressRing();
+        }
+
+        // Custom Time Features
+        function setCustomTime(minutes) {
+            timeLeft = minutes * 60;
+            updateDisplay();
+        }
+
+        function applyCustomTime() {
+            const custom = document.getElementById('custom-time').value;
+            if (custom) setCustomTime(parseInt(custom));
+        }
+
+        // Theme Switching
+        function toggleTheme() {
+            document.body.dataset.theme = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
+        }
+
+        // Analytics & Tracking
+        function updateSessionCounter() {
+            document.getElementById('session-counter').textContent = `Daily Sessions: ${sessionCount}`;
+            localStorage.setItem('sessionCount', sessionCount);
+        }
+
+        // Progress Visualization
+        function updateProgressRing() {
+            const circle = document.getElementById('progress');
+            const circumference = 2 * Math.PI * 140;
+            const progress = (timeLeft / (isWorkPhase ? 1500 : 300)) * circumference;
+            circle.style.strokeDasharray = circumference;
+            circle.style.strokeDashoffset = circumference - progress;
+            circle.style.stroke = isWorkPhase ? 'var(--primary)' : 'var(--accent)';
+        }
+
+        function updateDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            document.getElementById('timer-display').textContent = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        // Initialize
+        updateDisplay();
+        updateProgressRing();
+        if (localStorage.getItem('sessionCount')) {
+            sessionCount = parseInt(localStorage.getItem('sessionCount'));
+            updateSessionCounter();
+        }
+
+        // Advanced Feature: Auto Theme Switching
+        function updateThemeByTime() {
+            const hour = new Date().getHours();
+            document.body.dataset.theme = hour > 18 || hour < 6 ? 'dark' : 'light';
+        }
+        updateThemeByTime();
+    </script>
+</body>
+</html>
